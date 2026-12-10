@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NoteLink</title>
+<meta name="claude:search" content="NoteLink is a simple Markdown note-taking web app. You sign in, then write notes with live preview, organize them in folders and #tags, link notes with [[double brackets]] and see backlinks, and search instantly. Clean, minimal look with light and dark themes. Other names: personal wiki, Markdown notebook.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ===== Colors live here. Change these to re-theme the whole app. ===== */
+:root{--bg:#f6f3ff;--bg2:#e9e2ff;--card:#fff;--text:#1c1b22;--muted:#6b6880;--line:#d9d4ea;--pri:#6d4aff;--side:#f1eefb;--hover:#e6e0f8;--code:#efeaff;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15141b;--bg2:#1c1a29;--card:#1f1e29;--text:#ecebf3;--muted:#9a97ad;--line:#37354a;--pri:#7556f5;--side:#1a1923;--hover:#2a2838;--code:#2a2838;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15141b;--bg2:#1c1a29;--card:#1f1e29;--text:#ecebf3;--muted:#9a97ad;--line:#37354a;--pri:#7556f5;--side:#1a1923;--hover:#2a2838;--code:#2a2838;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.mut{color:var(--muted)}
+.icon{background:none;border:0;font-size:18px;padding:6px 10px;border-radius:8px;color:var(--pri)}
+.icon:hover{background:var(--hover)}
+
+/* ===== Login page ===== */
+#login{min-height:100%;display:flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,var(--bg),var(--bg2))}
+.top{width:100%;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;padding:20px 40px}
+.logo{font-size:22px;font-weight:600;display:flex;align-items:center;gap:10px}
+.logo b{color:var(--pri)}
+.mark{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#a58bff,var(--pri))}
+.card{background:var(--card);width:calc(100% - 32px);max-width:480px;box-sizing:border-box;padding:44px;border-radius:24px;box-shadow:0 8px 40px rgba(80,60,160,.12);margin-top:30px}
+.card h1{margin:0 0 8px;font-size:28px}
+.card .sub{margin:0 0 28px;color:var(--muted)}
+.card label.f{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
+.card input[type=text],.card input[type=password]{width:100%;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:18px;outline:none}
+.card input:focus,.search:focus,#title:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(109,74,255,.18)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-bottom:22px}
+.chk input{width:18px;height:18px;accent-color:var(--pri);margin-top:2px}
+.chk small{display:block;color:var(--muted)}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;background:var(--pri);color:#fff;font-size:16px;font-weight:600}
+.btn:hover{filter:brightness(1.08)}
+#err{color:#d6335a;min-height:20px;margin:-6px 0 12px;font-size:14px}
+.alt{text-align:center;margin:20px 0 0}
+.link{background:none;border:0;color:var(--pri);text-decoration:underline;padding:0}
+.foot{margin-top:30px;color:var(--muted);font-size:14px;text-align:center}
+
+/* ===== Dashboard ===== */
+#app{display:flex;height:100%;position:relative}
+#side{width:280px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px;box-sizing:border-box;gap:10px}
+.closed #side{display:none}
+.brand{font-weight:700;font-size:18px;display:flex;align-items:center;gap:8px}
+.search{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);outline:none}
+.seg,.modes{display:flex;background:var(--hover);border-radius:10px;padding:3px;gap:3px}
+.seg button,.modes button{flex:1;border:0;background:none;padding:6px 10px;border-radius:8px;color:var(--muted)}
+.seg .on,.modes .on{background:var(--card);color:var(--text);font-weight:600}
+.acts{display:flex;gap:8px}
+.acts button{flex:1;padding:7px;border:1px solid var(--line);background:var(--card);border-radius:10px}
+.acts button:hover{border-color:var(--pri)}
+#fName{padding:8px 10px;border:1px solid var(--pri);border-radius:10px;background:var(--card);width:100%;box-sizing:border-box;outline:none}
+#tree{flex:1;overflow:auto}
+.row,.fold,.tg,.bl{padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row:hover,.fold:hover,.bl:hover{background:var(--hover)}
+.row.in{margin-left:18px}
+.row.act{background:var(--hover);color:var(--pri);font-weight:600}
+.fold,.tg{color:var(--muted);font-weight:600;margin-top:4px}
+.me{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:10px;color:var(--muted)}
+.me button{border:0;background:none;color:var(--pri)}
+#sync{flex:1;text-align:center;font-size:12px}
+#main{flex:1;min-width:0;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.bar .modes{margin-left:auto;width:240px}
+#empty{margin:auto;color:var(--muted)}
+#note{flex:1;min-height:0;display:flex;flex-direction:column}
+.head{display:flex;gap:10px;padding:14px 20px 6px;align-items:center}
+#title{flex:1;min-width:0;font-size:24px;font-weight:700;border:1px solid transparent;border-radius:10px;padding:6px 10px;background:none;outline:none}
+.head select,#del{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 10px}
+#del:hover{border-color:#d6335a;color:#d6335a}
+#tags{padding:0 20px 8px;min-height:22px}
+.tag{display:inline-block;background:var(--hover);color:var(--pri);border-radius:999px;padding:1px 10px;margin-right:6px;font-size:13px;cursor:pointer}
+#panes{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.m-edit #pv,.m-read .ed{display:none}
+.m-edit,.m-read{grid-template-columns:1fr!important}
+.ed{position:relative;min-height:0;border-right:1px solid var(--line)}
+#ta{width:100%;height:100%;box-sizing:border-box;border:0;resize:none;padding:18px 20px;background:none;outline:none;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
+#pv,#rd{overflow:auto;padding:10px 24px;line-height:1.65}
+#pv h1,#pv h2,#pv h3{margin:.8em 0 .4em}
+#pv code,#rd code{background:var(--code);padding:1px 6px;border-radius:6px}
+#pv pre,#rd pre{background:var(--code);padding:12px;border-radius:10px;overflow:auto}
+#pv blockquote,#rd blockquote{margin:8px 0;padding-left:14px;border-left:3px solid var(--pri);color:var(--muted)}
+#pv a,#rd a{color:var(--pri)}
+#pv a.wl,#rd a.wl{cursor:pointer;text-decoration:underline}
+#pv a.new,#rd a.new{opacity:.6;text-decoration:underline dashed}
+#pop{position:absolute;left:16px;bottom:16px;min-width:220px;max-width:80%;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:4px;z-index:5}
+.opt{padding:8px 12px;border-radius:8px;cursor:pointer}
+.opt.on{background:var(--pri);color:#fff}
+#back{border-top:1px solid var(--line);padding:10px 20px;max-height:140px;overflow:auto}
+#back h3{margin:0 0 6px;font-size:14px}
+@media (max-width:700px){
+ #side{position:absolute;inset:0 auto 0 0;z-index:10;width:85%;box-shadow:4px 0 20px rgba(0,0,0,.2)}
+ #panes{grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr)}
+ .ed{border-right:0}.bar .modes{width:auto}.top{padding:16px 20px}.card{padding:28px}
+}
+
+/* ===== Trash, images, graph ===== */
+.row.trash{display:flex;align-items:center;gap:4px}
+.tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tact{display:flex;flex:none}
+.fold{display:flex;align-items:center;gap:4px}
+.fold .tt{font-weight:600}
+.tact button{border:0;background:none;color:var(--pri);padding:2px 8px;border-radius:8px}
+.tact button:hover{background:var(--card)}
+.tbar{padding:4px 0}
+.tbar button{width:100%;padding:7px;border:1px solid var(--line);background:var(--card);border-radius:10px}
+.tbar button:hover{border-color:var(--pri)}
+#trashbar{display:flex;align-items:center;gap:12px;padding:8px 20px;background:var(--hover);color:var(--muted)}
+#trashbar button,#imgBtn,#shareBtn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px}
+#trashbar button{color:var(--pri)}
+#imgBtn:hover,#trashbar button:hover{border-color:var(--pri)}
+.head #imgBtn{padding:7px 10px}
+.ed.drag{outline:2px dashed var(--pri);outline-offset:-6px}
+#pv img,#rd img{max-width:100%;border-radius:10px;margin:6px 0}
+#gbtn{font-size:14px;font-weight:600}
+.icon.on{background:var(--hover)}
+#graph{flex:1;min-height:0;position:relative;overflow:hidden}
+#gc{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ghint{position:absolute;left:16px;bottom:12px;right:16px;font-size:13px;color:var(--muted);pointer-events:none}
+#shareBtn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 10px}
+#shareBtn:hover{border-color:var(--pri)}
+#shareBox{display:flex;align-items:center;gap:8px;padding:8px 20px;background:var(--hover);color:var(--muted);flex-wrap:wrap}
+#shareBox input{flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+#shareBox button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px;color:var(--pri)}
+#shareBox button:hover{border-color:var(--pri)}
+#shareBox label{flex-basis:100%;display:flex;align-items:center;gap:8px;color:var(--text);cursor:pointer}
+#shareBox input[type=checkbox]{flex:none;min-width:0;width:auto;margin:0;accent-color:var(--pri)}
+#shareBox small{flex-basis:100%;margin-top:-4px}
+#rdBack{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px;color:var(--pri);margin:6px 0}
+#rdBack:hover{border-color:var(--pri)}
+#rd a.wl.ok{pointer-events:auto;cursor:pointer;color:var(--pri);text-decoration:underline;opacity:1}
+/* ===== Read-only page for shared links ===== */
+#reader{min-height:100%;background:var(--bg)}
+#reader .rwrap{max-width:760px;margin:0 auto;padding:10px 20px 40px}
+#rdMeta{color:var(--muted);font-size:14px;margin:6px 0 4px}
+#rd{background:var(--card);border-radius:16px;padding:14px 28px;box-shadow:0 4px 24px rgba(80,60,160,.08)}
+#rd a.wl,#rd a.new{pointer-events:none;color:inherit;text-decoration:none;opacity:1}
+#rd .tag{cursor:default}
+#rdErr{color:#d6335a;margin:30px 0}
+#reader .foot a{color:var(--pri)}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN PAGE ============ -->
+<div id="login" hidden>
+ <header class="top">
+  <div class="logo"><span class="mark"></span>Note<b>Link</b></div>
+  <button class="icon tbtn" title="Switch light or dark theme">◐</button>
+ </header>
+ <main class="card">
+  <h1 id="ttl">Sign in</h1>
+  <p class="sub" id="sub">Enter your NoteLink account details.</p>
+  <label class="f" for="u">Username</label>
+  <input id="u" type="text" autocomplete="username">
+  <label class="f" for="p">Password</label>
+  <input id="p" type="password" autocomplete="current-password">
+  <label class="chk"><input type="checkbox" id="keep" checked><span>Keep me signed in<small>Recommended on trusted devices.</small></span></label>
+  <div id="err" role="alert"></div>
+  <button class="btn" id="go">Continue</button>
+  <p class="alt"><span id="altq">New to NoteLink?</span> <button class="link" id="alt">Create account</button></p>
+ </main>
+ <p class="foot">NoteLink. Simple notes, saved to your account.</p>
+</div>
+
+<!-- ============ SHARED NOTE (read-only page for a share link) ============ -->
+<div id="reader" hidden>
+ <header class="top">
+  <div class="logo"><span class="mark"></span>Note<b>Link</b></div>
+  <button class="icon tbtn" title="Switch light or dark theme">◐</button>
+ </header>
+ <div class="rwrap">
+  <button id="rdBack" hidden>← Back</button>
+  <div id="rdMeta"></div>
+  <div id="rdErr" hidden></div>
+  <article id="rd"></article>
+  <p class="foot">This is a read-only copy. <a href="" id="rdHome">Open NoteLink</a></p>
+ </div>
+</div>
+
+<!-- ============ DASHBOARD ============ -->
+<div id="app" hidden>
+ <aside id="side">
+  <div class="brand"><span class="mark"></span>NoteLink</div>
+  <input id="q" class="search" type="search" placeholder="Search notes…">
+  <div class="seg"><button id="vFiles" class="on">Files</button><button id="vTags">Tags</button><button id="vTrash">Trash</button></div>
+  <div class="acts"><button id="newN">+ Note</button><button id="newF">+ Folder</button></div>
+  <div id="fIn" hidden><input id="fName" placeholder="Folder name, then press Enter"></div>
+  <nav id="tree"></nav>
+  <div class="me"><span id="who"></span><span id="sync" class="mut"></span><button id="out">Sign out</button></div>
+ </aside>
+ <section id="main">
+  <div class="bar">
+   <button class="icon" id="menu" title="Show or hide sidebar">☰</button>
+   <button class="icon" id="gbtn" title="See how your notes link together">🕸 Graph</button>
+   <div class="modes" id="modes"><button data-m="edit">Edit</button><button data-m="split" class="on">Split</button><button data-m="read">Read</button></div>
+   <button class="icon tbtn" title="Switch light or dark theme">◐</button>
+  </div>
+  <div id="empty">Select a note or create a new one.</div>
+  <div id="graph" hidden><canvas id="gc"></canvas><div class="ghint" id="ghint"></div></div>
+  <div id="note" hidden>
+   <div id="trashbar" hidden><span>🗑 This note is in the trash.</span><button id="tRestore">Restore</button></div>
+   <div class="head">
+    <input id="title" placeholder="Note title">
+    <select id="folderSel" title="Move to folder"></select>
+    <button id="imgBtn" title="Insert an image (you can also paste or drop one into the editor)">🖼 Image</button><input type="file" id="imgIn" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+    <button id="shareBtn" title="Get a link so others can read this note">🔗 Share</button>
+    <button id="del" title="Move to trash">🗑 Trash</button>
+   </div>
+   <div id="shareBox" hidden><span>Anyone with this link can read this note:</span><input id="shareUrl" readonly><button id="shareCopy">Copy</button><button id="shareStop">Stop sharing</button>
+    <label><input type="checkbox" id="shareLinked"><span>Also share notes linked from this note</span></label>
+    <small>Readers can open the notes this note links to with [[ ]]. They cannot open any other note.</small></div>
+   <div id="tags"></div>
+   <div id="panes" class="m-split">
+    <div class="ed"><textarea id="ta" spellcheck="false" placeholder="Write in Markdown. Type [[ to link a note."></textarea><div id="pop" hidden></div></div>
+    <article id="pv"></article>
+   </div>
+   <div id="back"></div>
+  </div>
+ </section>
+</div>
+
+<script>
+/* =====================================================
+   STEP 0: small helpers
+   ===================================================== */
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+// Escape HTML so notes can never inject code into the page
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Storage helpers. Everything is saved in the browser (localStorage). try/catch because it can fail.
+const K = 'notelink:';
+const store = {
+  get(k, s = localStorage) { try { return JSON.parse(s.getItem(K + k)); } catch (e) { return null; } },
+  set(k, v, s = localStorage) { try { s.setItem(K + k, JSON.stringify(v)); } catch (e) {} },
+  del(k, s = localStorage) { try { s.removeItem(K + k); } catch (e) {} }
+};
+
+/* Light / dark theme button */
+let theme = store.get('theme');
+if (theme) document.documentElement.dataset.theme = theme;
+document.querySelectorAll('.tbtn').forEach(b => b.onclick = () => {
+  const cur = theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+  theme = cur === 'dark' ? 'light' : 'dark';
+  store.set('theme', theme);
+  document.documentElement.dataset.theme = theme;
+  if (showGraph) wake();   // repaint the graph in the new colors
+});
+
+/* =====================================================
+   STEP 1: talking to the server. Every call goes to api.php, which uses PHP + MySQL.
+   ===================================================== */
+async function api(action, body, keepalive = false) {
+  const opt = { credentials: 'same-origin', keepalive, headers: { 'X-Requested-With': 'NoteLink' } };
+  if (body instanceof FormData) { opt.method = 'POST'; opt.body = body; }   // file upload (the browser sets the type)
+  else if (body) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch('api.php?i=1&action=' + action, opt); }   // i=1 helps on InfinityFree: it skips their browser-check page
+  catch (e) { throw new Error('Cannot reach the server. Check your internet connection, and open this page from your website address (not as a file).'); }
+  const raw = await r.text();
+  let j;
+  try { j = JSON.parse(raw); }
+  catch (e) {
+    console.error('NoteLink: the server did not send JSON (HTTP ' + r.status + '). It sent:', raw.slice(0, 500));
+    throw new Error('The server sent an unexpected reply (HTTP ' + r.status + '). Press F12 and look at the Console to see it, or open api.php?action=me&i=1 in a new tab.');
+  }
+  if (!r.ok) { const err = new Error(j.error || 'Something went wrong.'); err.status = r.status; throw err; }
+  return j;
+}
+
+/* =====================================================
+   STEP 2: login and create account
+   The server checks the password (stored as a hash in MySQL) and keeps you signed in with a session cookie.
+   ===================================================== */
+let signup = false;
+function setMode(b) {
+  signup = b;
+  $('#ttl').textContent = b ? 'Create account' : 'Sign in';
+  $('#sub').textContent = b ? 'Pick a username and a password.' : 'Enter your NoteLink account details.';
+  $('#altq').textContent = b ? 'Already have an account?' : 'New to NoteLink?';
+  $('#alt').textContent = b ? 'Sign in' : 'Create account';
+  $('#err').textContent = '';
+}
+$('#alt').onclick = () => setMode(!signup);
+const showErr = m => { $('#err').textContent = m; };
+$('#go').onclick = async () => {
+  const u = $('#u').value.trim().toLowerCase(), p = $('#p').value;
+  if (!u || !p) return showErr('Please enter a username and a password.');
+  if (signup && p.length < 6) return showErr('Password needs at least 6 characters.');
+  $('#go').disabled = true; showErr('');
+  try {
+    const r = await api(signup ? 'signup' : 'login', { username: u, password: p, keep: $('#keep').checked });
+    start(r.user, r.data);
+  } catch (e) { showErr(e.message); }
+  $('#go').disabled = false;
+};
+['#u', '#p'].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click(); }));
+
+/* =====================================================
+   STEP 3 (data): db.folders = [{id,name}]  db.notes = [{id,title,folder,content,t}]
+   The page edits db in memory. save() then sends only the changes to the server (see "saving" below).
+   ===================================================== */
+let me = null, db = { folders: [], notes: [] }, cur = null, view = 'files', openF = {};
+const byId = id => db.notes.find(n => n.id === id);
+const live = () => db.notes.filter(n => !n.del);      // notes that are not in the trash
+const byTitle = t => live().find(n => n.title.toLowerCase() === t.toLowerCase());
+const newNote = (title, content = '', folder = null) => { const n = { id: uid(), title, folder, content, t: Date.now(), del: null }; db.notes.push(n); return n; };
+
+/* ---- saving ----
+   "snap" remembers what the server already has. About 0.6 seconds after you stop typing,
+   we compare db with snap and send only the notes/folders that are new, changed or deleted. */
+let snap = { notes: {}, folders: {} }, timer = null, busy = false, again = false;
+const setSync = (t, bad) => { const s = $('#sync'); s.textContent = t; s.style.color = bad ? '#d6335a' : ''; };
+function takeSnap() {
+  snap = { notes: {}, folders: {} };
+  db.notes.forEach(n => snap.notes[n.id] = JSON.stringify(n));
+  db.folders.forEach(f => snap.folders[f.id] = JSON.stringify(f));
+}
+const changes = () => ({
+  notes: db.notes.filter(n => snap.notes[n.id] !== JSON.stringify(n)),
+  folders: db.folders.filter(f => snap.folders[f.id] !== JSON.stringify(f)),
+  del: Object.keys(snap.notes).filter(id => !byId(id)),
+  delF: Object.keys(snap.folders).filter(id => !db.folders.some(f => f.id === id))
+});
+function save() { if (!me) return; setSync('Saving…'); clearTimeout(timer); timer = setTimeout(() => flush(), 600); }
+async function flush(keepalive = false) {
+  clearTimeout(timer); timer = null;
+  if (!me) return;
+  if (busy) { again = true; return; }
+  const c = changes();
+  if (!c.notes.length && !c.folders.length && !c.del.length && !c.delF.length) { setSync('Saved'); return; }
+  const sentN = c.notes.map(n => [n.id, JSON.stringify(n)]), sentF = c.folders.map(f => [f.id, JSON.stringify(f)]);
+  busy = true;
+  try {
+    await api('sync', { notes: c.notes, folders: c.folders, deleteNotes: c.del, deleteFolders: c.delF }, keepalive);
+    sentN.forEach(([id, s]) => snap.notes[id] = s);
+    sentF.forEach(([id, s]) => snap.folders[id] = s);
+    c.del.forEach(id => delete snap.notes[id]);
+    c.delF.forEach(id => delete snap.folders[id]);
+    if (!timer && !again) setSync('Saved');
+  } catch (e) {
+    if (e.status === 401) { goLogin('Your session ended. Please sign in again.'); busy = false; return; }
+    setSync(e.status ? e.message : 'Offline, retrying…', true);
+    if (!e.status) timer = setTimeout(() => flush(), 5000);   // network problem: try again soon
+  }
+  busy = false;
+  if (again) { again = false; flush(); }
+}
+// make sure nothing is lost when the tab is closed or hidden
+addEventListener('pagehide', () => flush(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });
+
+function start(u, data) {
+  me = u; db = data; takeSnap(); cur = null;
+  $('#u').value = ''; $('#p').value = ''; $('#q').value = ''; showErr('');
+  $('#login').hidden = true; $('#app').hidden = false; $('#who').textContent = u; setSync('Saved');
+  if (innerWidth < 700) $('#app').classList.add('closed');
+  openNote(live()[0] ? live()[0].id : null);
+}
+function goLogin(msg) {
+  me = null; db = { folders: [], notes: [] }; cur = null; clearTimeout(timer);
+  $('#app').hidden = true; $('#login').hidden = false; setMode(false); showErr(msg || '');
+}
+$('#out').onclick = async () => {
+  await flush();
+  const c = changes();
+  if ((c.notes.length || c.folders.length || c.del.length || c.delF.length) && !confirm('Some changes are not saved yet. Sign out anyway?')) return;
+  try { await api('logout', {}); } catch (e) {}
+  goLogin();
+};
+
+/* =====================================================
+   STEP 4: tags and links. We find them with regular expressions (regex).
+   ===================================================== */
+// "#tag" must have a space or line start before it, so "# Heading" is not a tag
+const tagsOf = c => [...new Set((c.match(/(^|\s)#([\w-]+)/g) || []).map(s => s.trim().slice(1).toLowerCase()))];
+// [[Note Name]] -> "Note Name"
+const linksOf = c => [...c.matchAll(/\[\[([^\]]+)\]\]/g)].map(m => m[1].trim().toLowerCase());
+
+/* =====================================================
+   STEP 4: a tiny Markdown converter (Markdown text in, HTML out)
+   We go line by line. "inline" handles bold, italic, code, links and tags inside a line.
+   ===================================================== */
+function md(src) {
+  const inline = s => esc(s)   // escape first, then add our own safe HTML
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/\*([^*]+)\*/g, '<i>$1</i>')
+    .replace(/!\[([^\]]*)\]\(((?:api\.php\?action=img&amp;f=[a-f0-9]{32}\.(?:jpg|png|gif|webp))|https?:[^)\s]+)\)/g, '<img src="$2" alt="$1" loading="lazy">')
+    .replace(/\[\[([^\]]+)\]\]/g, (m, t) => `<a class="wl${byTitle(t.trim()) ? '' : ' new'}" data-t="${t.trim()}">${t}</a>`)
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|\s)#([\w-]+)/g, '$1<span class="tag" data-g="$2">#$2</span>');
+  const out = []; let list = null, code = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const line of src.split('\n')) {
+    if (line.startsWith('```')) {                       // code block start or end
+      if (code === null) { close(); code = []; } else { out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>'); code = null; }
+      continue;
+    }
+    if (code !== null) { code.push(line); continue; }
+    let m;
+    if ((m = line.match(/^(#{1,3})\s+(.*)/))) { close(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); }
+    else if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+    else if ((m = line.match(/^\s*\d+\.\s+(.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+    else if ((m = line.match(/^>\s?(.*)/))) { close(); out.push('<blockquote>' + inline(m[1]) + '</blockquote>'); }
+    else if (/^---+$/.test(line)) { close(); out.push('<hr>'); }
+    else if (!line.trim()) close();
+    else { close(); out.push('<p>' + inline(line) + '</p>'); }
+  }
+  close();
+  if (code !== null) out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>');
+  return out.join('');
+}
+
+/* =====================================================
+   STEP 5: drawing the screen
+   ===================================================== */
+const noteRow = n => `<div class="row${n.id === cur ? ' act' : ''}" data-id="${n.id}">📄 ${esc(n.title || 'Untitled')}${shareTok(n.id) ? ' 🔗' : ''}</div>`;
+const trashRow = n => `<div class="row trash${n.id === cur ? ' act' : ''}" data-id="${n.id}"><span class="tt">📄 ${esc(n.title || 'Untitled')}</span><span class="tact"><button data-act="restore" title="Restore">↩</button><button data-act="purge" title="Delete forever">✕</button></span></div>`;
+
+function renderTree() {
+  const q = $('#q').value.trim().toLowerCase(), notes = live(); let h = '';
+  if (q) {  // INSTANT SEARCH: match the title, the content, or the tags (notes in the trash are skipped)
+    const tq = q.replace('#', '');
+    const r = notes.filter(n => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q) || tagsOf(n.content).some(t => t.includes(tq)));
+    h = r.map(noteRow).join('') || '<p class="mut">No notes found.</p>';
+  } else if (view === 'tags') {
+    const c = {};
+    notes.forEach(n => tagsOf(n.content).forEach(t => (c[t] = c[t] || []).push(n)));
+    h = Object.keys(c).sort().map(t => `<div class="tg">#${t} <span class="mut">${c[t].length}</span></div>` + c[t].map(noteRow).join('')).join('')
+      || '<p class="mut">No tags yet. Type #tag inside a note.</p>';
+  } else if (view === 'trash') {
+    const t = db.notes.filter(n => n.del).sort((a, b) => b.del - a.del);   // newest first
+    h = (t.length ? '<div class="tbar"><button data-act="empty">Empty trash</button></div>' + t.map(trashRow).join('') : '<p class="mut">Trash is empty.</p>')
+      + '<div class="tbar"><button data-act="clean" title="Delete uploaded images that no note uses any more">Remove unused images</button></div>';
+  } else {
+    h = db.folders.map(f => {
+      const o = openF[f.id] !== false;
+      return `<div class="fold" data-f="${f.id}"><span class="tt">${o ? '▾' : '▸'} 📁 ${esc(f.name)}</span><span class="tact"><button data-act="frename" title="Rename folder">✎</button><button data-act="fdelete" title="Delete folder">✕</button></span></div>` +
+        (o ? notes.filter(n => n.folder === f.id).map(n => noteRow(n).replace('class="row', 'class="row in')).join('') : '');
+    }).join('') + notes.filter(n => !n.folder || !db.folders.some(f => f.id === n.folder)).map(noteRow).join('');
+  }
+  $('#tree').innerHTML = h;
+}
+
+const ta = $('#ta'), pop = $('#pop');
+function refresh() {  // redraw everything that depends on the current note
+  const n = byId(cur); if (!n) return;
+  $('#pv').innerHTML = md(n.content);
+  $('#tags').innerHTML = tagsOf(n.content).map(t => `<span class="tag" data-g="${t}">#${t}</span>`).join('');
+  // BACKLINKS: every other note whose [[links]] include this note's title
+  const b = db.notes.filter(x => x.id !== n.id && !x.del && linksOf(x.content).includes(n.title.trim().toLowerCase()));
+  $('#back').innerHTML = `<h3>Backlinks <span class="mut">${b.length}</span></h3>` +
+    (b.map(x => `<div class="bl" data-id="${x.id}">↩ ${esc(x.title)}</div>`).join('') || '<p class="mut" style="margin:0">No other notes link here yet.</p>');
+  renderTree();
+}
+function openNote(id) {
+  cur = id; const n = id ? byId(id) : null;
+  setGraph(false);
+  $('#empty').hidden = !!n; $('#note').hidden = !n; pop.hidden = true;
+  if (n) {
+    $('#title').value = n.title; ta.value = n.content;
+    $('#folderSel').innerHTML = '<option value="">No folder</option>' + db.folders.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
+    $('#folderSel').value = n.folder || '';
+    const t = !!n.del;   // a note in the trash can be read, but not edited until it is restored
+    ta.readOnly = t; $('#title').readOnly = t; $('#folderSel').disabled = t;
+    $('#del').hidden = t; $('#imgBtn').hidden = t; $('#shareBtn').hidden = t; $('#trashbar').hidden = !t;
+    showShare(t ? null : n.id);
+    refresh();
+  } else { $('#shareBox').hidden = true; renderTree(); }
+  if (innerWidth < 700) $('#app').classList.add('closed');
+}
+
+/* =====================================================
+   STEP 6: sidebar buttons and clicks
+   ===================================================== */
+$('#tree').onclick = e => {
+  const btn = e.target.closest('[data-act]');     // Restore / Delete forever / Empty trash / Clean images
+  if (btn) {
+    const fold = btn.closest('.fold');
+    if (fold) return folderAct(btn.dataset.act, fold.dataset.f);   // rename / delete a folder
+    const row = btn.closest('.row'); return treeAct(btn.dataset.act, row && row.dataset.id);
+  }
+  const r = e.target.closest('.row'), f = e.target.closest('.fold');
+  if (r) openNote(r.dataset.id);
+  if (f) { openF[f.dataset.f] = openF[f.dataset.f] === false; renderTree(); }
+};
+$('#back').onclick = e => { const b = e.target.closest('.bl'); if (b) openNote(b.dataset.id); };
+$('#q').oninput = renderTree;
+const tabs = { vFiles: 'files', vTags: 'tags', vTrash: 'trash' };   // the three sidebar tabs
+Object.keys(tabs).forEach(id => $('#' + id).onclick = () => {
+  view = tabs[id]; Object.keys(tabs).forEach(k => $('#' + k).className = k === id ? 'on' : ''); renderTree();
+});
+$('#menu').onclick = () => $('#app').classList.toggle('closed');
+$('#newN').onclick = () => { const n = newNote('Untitled', '# Untitled\n\n'); save(); openNote(n.id); $('#title').select(); };
+$('#newF').onclick = () => { $('#fIn').hidden = false; $('#fName').focus(); };
+$('#fName').onkeydown = e => {
+  if (e.key === 'Escape') { $('#fIn').hidden = true; }
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    db.folders.push({ id: uid(), name: e.target.value.trim() }); save();
+    e.target.value = ''; $('#fIn').hidden = true; renderTree();
+  }
+};
+$('#modes').onclick = e => {   // Edit / Split / Read
+  const m = e.target.dataset.m; if (!m) return;
+  $('#panes').className = 'm-' + m;
+  [...$('#modes').children].forEach(b => b.className = b.dataset.m === m ? 'on' : '');
+};
+$('#folderSel').onchange = e => { byId(cur).folder = e.target.value || null; save(); renderTree(); };
+// "Trash" does not delete anything: it only marks the note, so it can be restored later.
+$('#del').onclick = () => {
+  const n = byId(cur); if (!n) return;
+  if (!confirm('Move "' + (n.title || 'Untitled') + '" to the trash? You can restore it later.' + (shareTok(n.id) ? '\nThis note is shared. Its link will not work while it is in the trash.' : ''))) return;
+  n.del = Date.now(); save();
+  openNote(live()[0] ? live()[0].id : null);
+};
+$('#tRestore').onclick = () => treeAct('restore', cur);
+/* ---- sharing: a secret link that lets anyone read one note (read only) ---- */
+const shareTok = id => (db.shares || {})[id];
+const shareUrl = t => location.origin + location.pathname + '?s=' + t;
+function showShare(id) {
+  const t = id && shareTok(id);
+  $('#shareBox').hidden = !t;
+  if (t) { $('#shareUrl').value = shareUrl(t); $('#shareLinked').checked = !!(db.shareLinked || {})[id]; }
+}
+$('#shareBtn').onclick = async () => {
+  const n = byId(cur); if (!n || n.del) return;
+  if (!shareTok(n.id)) {
+    setSync('Sharing…'); await flush();   // the server must have this note before it can share it
+    try {
+      const r = await api('share', { id: n.id, on: true });
+      db.shares = db.shares || {}; db.shares[n.id] = r.token; renderTree(); setSync('Saved');
+    } catch (e) { setSync(e.message, true); return alert(e.message); }
+  }
+  showShare(n.id); $('#shareUrl').select();
+};
+$('#shareCopy').onclick = async () => {
+  const u = $('#shareUrl').value;
+  try { await navigator.clipboard.writeText(u); } catch (e) { $('#shareUrl').select(); document.execCommand('copy'); }
+  $('#shareCopy').textContent = 'Copied'; setTimeout(() => $('#shareCopy').textContent = 'Copy', 1500);
+};
+$('#shareLinked').onchange = async e => {
+  const n = byId(cur); if (!n) return;
+  const box = e.target, want = box.checked;
+  if (want) {   // tell the owner exactly what will become readable
+    const titles = [...new Set(linksOf(n.content))].map(t => live().find(x => x.title.trim().toLowerCase() === t)).filter(x => x && x.id !== n.id).map(x => x.title || 'Untitled');
+    const msg = titles.length ? 'Readers will be able to open these notes too:\n\n' + titles.join('\n') + '\n\nContinue?'
+      : 'This note does not link to any other note yet. Notes you link to later will be readable too.\n\nContinue?';
+    if (!confirm(msg)) { box.checked = false; return; }
+  }
+  try {
+    await flush();
+    await api('share', { id: n.id, on: true, linked: want });
+    db.shareLinked = db.shareLinked || {};
+    if (want) db.shareLinked[n.id] = true; else delete db.shareLinked[n.id];
+  } catch (err) { box.checked = !want; alert(err.message); }
+};
+$('#shareStop').onclick = async () => {
+  const n = byId(cur); if (!n || !confirm('Stop sharing this note? The link will stop working.')) return;
+  try { await api('share', { id: n.id, on: false }); delete db.shares[n.id]; if (db.shareLinked) delete db.shareLinked[n.id]; showShare(null); renderTree(); }
+  catch (e) { alert(e.message); }
+};
+
+// Rename or delete a folder. Deleting a folder never deletes its notes: they move to "No folder".
+function folderAct(act, id) {
+  const f = db.folders.find(x => x.id === id); if (!f) return;
+  if (act === 'frename') {
+    const name = (prompt('Rename folder:', f.name) || '').trim().slice(0, 100);
+    if (!name || name === f.name) return;
+    f.name = name; save(); renderTree();
+  } else if (act === 'fdelete') {
+    const inside = db.notes.filter(n => n.folder === id);   // includes notes in the trash
+    const msg = 'Delete the folder "' + f.name + '"?\n' + (inside.length
+      ? inside.length + ' note(s) inside will be moved to "No folder". No notes are deleted.'
+      : 'The folder is empty.');
+    if (!confirm(msg)) return;
+    inside.forEach(n => n.folder = null);
+    db.folders = db.folders.filter(x => x.id !== id);
+    delete openF[id];
+    save(); if (cur) openNote(cur); else renderTree();
+  }
+}
+async function treeAct(act, id) {
+  const n = id ? byId(id) : null;
+  if (act === 'restore' && n) { n.del = null; save(); if (cur === id) openNote(id); else renderTree(); }
+  else if (act === 'purge' && n) {
+    if (!confirm('Delete "' + (n.title || 'Untitled') + '" forever? This cannot be undone.')) return;
+    db.notes = db.notes.filter(x => x.id !== id); save();
+    if (cur === id) openNote(null); else renderTree();
+  }
+  else if (act === 'empty') {
+    const k = db.notes.filter(x => x.del).length;
+    if (!k || !confirm('Delete ' + k + ' note(s) in the trash forever? This cannot be undone.')) return;
+    db.notes = db.notes.filter(x => !x.del); save();
+    if (cur && !byId(cur)) openNote(null); else renderTree();
+  }
+  else if (act === 'clean') {
+    setSync('Cleaning…'); await flush();   // the server must have the latest notes before it checks which images are used
+    try {
+      const r = await api('cleanup_images', {});
+      alert(r.removed ? 'Removed ' + r.removed + ' unused image(s) and freed ' + (r.freed / 1048576).toFixed(1) + ' MB.' : 'No unused images found.');
+    } catch (e) { alert(e.message); }
+  }
+}
+// clicking a #tag (in the note header or the preview) searches for it
+const tagClick = e => { const g = e.target.closest('.tag'); if (g) { $('#q').value = '#' + g.dataset.g; renderTree(); } };
+$('#tags').onclick = tagClick;
+$('#pv').onclick = e => {
+  tagClick(e);
+  const a = e.target.closest('.wl');
+  if (a) { // clicking a [[link]] opens that note, or creates it if it does not exist yet
+    let n = byTitle(a.dataset.t);
+    if (!n) { n = newNote(a.dataset.t); save(); }
+    openNote(n.id);
+  }
+};
+
+/* =====================================================
+   STEP 7: editing
+   ===================================================== */
+// Changing the title also updates [[links]] in other notes, so links never break
+$('#title').oninput = e => {
+  const n = byId(cur), old = n.title.trim(); n.title = e.target.value;
+  if (old) {
+    const re = new RegExp('\\[\\[' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]\\]', 'gi');
+    db.notes.forEach(o => { o.content = o.content.replace(re, '[[' + n.title.trim() + ']]'); });
+    ta.value = n.content;
+  }
+  save(); refresh();
+};
+
+/* THE [[ DROPDOWN (the hardest part)
+   1. On every keystroke, take the text before the cursor.
+   2. If it ends with "[[" plus some letters, the user is writing a link.
+   3. Show matching note titles. Enter, Tab or a click puts [[Title]] into the text.
+   (Placing the box exactly at the cursor is very complex, so we keep it at the bottom of the editor.) */
+let pstart = -1, pitems = [], psel = 0;
+ta.addEventListener('input', () => {
+  const n = byId(cur); n.content = ta.value; n.t = Date.now(); save(); refresh();
+  const before = ta.value.slice(0, ta.selectionStart);
+  const m = before.match(/\[\[([^\[\]\n]*)$/);
+  if (!m) { pop.hidden = true; return; }
+  pstart = before.length - m[0].length;          // where the "[[" begins
+  const q = m[1].toLowerCase();
+  pitems = live().filter(x => x.id !== cur && x.title.toLowerCase().includes(q)).slice(0, 6);
+  psel = 0; drawPop(m[1].trim());
+});
+function drawPop(raw) {
+  const items = pitems.map((x, i) => `<div class="opt${i === psel ? ' on' : ''}" data-i="${i}">${esc(x.title)}</div>`);
+  if (raw && !byTitle(raw)) items.push(`<div class="opt${pitems.length === psel ? ' on' : ''}" data-i="${pitems.length}">Create “${esc(raw)}”</div>`);
+  pop.innerHTML = items.join(''); pop.hidden = !items.length;
+}
+function pick(i) {
+  const typed = ta.value.slice(pstart + 2, ta.selectionStart).trim();
+  let title;
+  if (i < pitems.length) title = pitems[i].title;
+  else { title = typed; newNote(title); }          // last option creates a new note
+  const after = ta.value.slice(ta.selectionStart).replace(/^\]\]/, '');
+  ta.value = ta.value.slice(0, pstart) + '[[' + title + ']]' + after;
+  const pos = pstart + title.length + 4; ta.setSelectionRange(pos, pos); ta.focus();
+  pop.hidden = true; byId(cur).content = ta.value; save(); refresh();
+}
+ta.addEventListener('keydown', e => {
+  if (pop.hidden) return;
+  const count = pop.children.length;
+  if (e.key === 'ArrowDown') { psel = (psel + 1) % count; drawPop($('#pop').dataset.raw || ''); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { psel = (psel - 1 + count) % count; drawPop($('#pop').dataset.raw || ''); e.preventDefault(); }
+  else if (e.key === 'Enter' || e.key === 'Tab') { pick(psel); e.preventDefault(); }
+  else if (e.key === 'Escape') pop.hidden = true;
+});
+// remember what was typed so arrow keys can redraw the same list
+const _draw = drawPop; drawPop = raw => { pop.dataset.raw = raw; _draw(raw); };
+pop.onmousedown = e => { const o = e.target.closest('.opt'); if (o) { e.preventDefault(); pick(+o.dataset.i); } };
+
+/* =====================================================
+   STEP 9: images. Pick a file, paste a screenshot, or drop a file on the editor.
+   The server saves it and gives back a link, which we put into the note as Markdown: ![name](link)
+   ===================================================== */
+function insertText(t) {   // put text at the cursor, then let the normal "input" code save and redraw
+  const a = ta.selectionStart, b = ta.selectionEnd;
+  ta.value = ta.value.slice(0, a) + t + ta.value.slice(b);
+  ta.setSelectionRange(a + t.length, a + t.length); ta.focus();
+  ta.dispatchEvent(new Event('input'));
+}
+async function uploadImage(file) {
+  const n = byId(cur); if (!n || n.del || !file) return;
+  if (!/^image\/(png|jpe?g|gif|webp)$/.test(file.type)) return alert('Only JPG, PNG, GIF or WebP images are allowed.');
+  if (file.size > 5 * 1024 * 1024) return alert('That image is bigger than 5 MB.');
+  const fd = new FormData(); fd.append('file', file, file.name || 'image.png');
+  setSync('Uploading image…');
+  try {
+    const r = await api('upload', fd);
+    const alt = (file.name || 'image').replace(/\.[^.]+$/, '').replace(/[\[\]()]/g, '').trim() || 'image';
+    const md_ = '\n![' + alt + '](' + r.url + ')\n';
+    if (cur === n.id) insertText(md_);                      // still on the same note: insert at the cursor
+    else { n.content += md_; n.t = Date.now(); save(); }    // moved to another note meanwhile: add it to the end of the right one
+  } catch (e) { setSync(e.message, true); alert(e.message); }
+}
+$('#imgBtn').onclick = () => $('#imgIn').click();
+$('#imgIn').onchange = e => { [...e.target.files].forEach(uploadImage); e.target.value = ''; };
+const isImg = f => f.type.startsWith('image/');
+ta.addEventListener('paste', e => {
+  const f = [...((e.clipboardData && e.clipboardData.files) || [])].filter(isImg);
+  if (f.length) { e.preventDefault(); f.forEach(uploadImage); }
+});
+ta.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); ta.parentElement.classList.add('drag'); } });
+ta.addEventListener('dragleave', () => ta.parentElement.classList.remove('drag'));
+ta.addEventListener('drop', e => {
+  ta.parentElement.classList.remove('drag');
+  const f = [...e.dataTransfer.files].filter(isImg);
+  if (f.length) { e.preventDefault(); f.forEach(uploadImage); }
+});
+
+/* =====================================================
+   STEP 10: graph view. Every note is a dot, every [[link]] is a line.
+   The dots push each other away, the lines pull linked notes together, and after a few
+   seconds the picture settles. Click a dot to open that note, drag a dot to move it.
+   ===================================================== */
+let showGraph = false, G = null, raf = 0, gdrag = null, ghover = null, gmoved = false, gdx = 0, gdy = 0, gstart = null, gw = 0, gh = 0;
+const gc = $('#gc'), gx = gc.getContext('2d'), gpos = {};   // gpos remembers where each dot was last time
+
+function setGraph(b) {
+  showGraph = b; $('#graph').hidden = !b; $('#gbtn').classList.toggle('on', b);
+  $('#modes').style.visibility = b ? 'hidden' : '';
+  if (b) { $('#note').hidden = true; $('#empty').hidden = true; startGraph(); }
+}
+function fitGraph() {   // match the canvas to its box (and to sharp screens)
+  const box = $('#graph'), dpr = devicePixelRatio || 1;
+  gw = box.clientWidth; gh = box.clientHeight;
+  gc.width = gw * dpr; gc.height = gh * dpr; gx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function startGraph() {
+  const ns = live(), idx = {};
+  ns.forEach((n, i) => idx[n.title.trim().toLowerCase()] = i);
+  const seen = new Set(), edges = [];
+  ns.forEach((n, i) => linksOf(n.content).forEach(t => {   // a link to a note that exists = one line
+    const j = idx[t]; if (j === undefined || j === i) return;
+    const k = Math.min(i, j) + '-' + Math.max(i, j);
+    if (!seen.has(k)) { seen.add(k); edges.push([i, j]); }
+  }));
+  fitGraph();
+  const fresh = ns.some(n => !gpos[n.id]);
+  const nodes = ns.map(n => {
+    const p = gpos[n.id] || { x: gw / 2 + (Math.random() - .5) * 240, y: gh / 2 + (Math.random() - .5) * 240 };
+    return { id: n.id, title: n.title || 'Untitled', x: p.x, y: p.y, vx: 0, vy: 0, deg: 0 };
+  });
+  edges.forEach(([a, b]) => { nodes[a].deg++; nodes[b].deg++; });
+  nodes.forEach(n => n.r = 8 + Math.min(n.deg, 8) * 2);   // the more links, the bigger the dot
+  G = { nodes, edges, alpha: fresh ? 1 : .3 };
+  $('#ghint').textContent = ns.length
+    ? ns.length + ' notes, ' + edges.length + ' links. Click a note to open it, drag to move it.'
+    : 'Nothing to show yet. Create some notes and link them with [[double brackets]].';
+  wake();
+}
+function gstep() {   // one tiny step of the physics
+  const { nodes, edges } = G, a = G.alpha;
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {   // every pair pushes apart
+    const p = nodes[i], q = nodes[j]; let dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
+    if (d2 < 1) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 1; }
+    const d = Math.sqrt(d2), f = (12000 / d2) * a, fx = dx / d * f, fy = dy / d * f;
+    p.vx += fx; p.vy += fy; q.vx -= fx; q.vy -= fy;
+  }
+  edges.forEach(([i, j]) => {   // linked notes pull together, like a spring
+    const p = nodes[i], q = nodes[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, f = (d - Math.max(100, Math.min(gw, gh) / 5)) * .05 * a;   // linked notes like to sit this far apart
+    p.vx += dx / d * f; p.vy += dy / d * f; q.vx -= dx / d * f; q.vy -= dy / d * f;
+  });
+  nodes.forEach(n => {
+    n.vx += (gw / 2 - n.x) * .006 * a; n.vy += (gh / 2 - n.y) * .006 * a;   // gentle pull to the middle
+    if (n !== gdrag) { n.x += n.vx; n.y += n.vy; }
+    n.vx *= .6; n.vy *= .6;
+    n.x = Math.max(30, Math.min(gw - 30, n.x)); n.y = Math.max(30, Math.min(gh - 40, n.y));
+    gpos[n.id] = { x: n.x, y: n.y };
+  });
+  G.alpha *= .985;   // cool down, so it stops moving
+}
+function drawGraph() {
+  const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
+  const pri = col('--pri'), txt = col('--text'), mut = col('--muted'), line = col('--line'), card = col('--card');
+  gx.clearRect(0, 0, gw, gh);
+  if (!G) return;
+  const { nodes, edges } = G, focus = ghover || nodes.find(n => n.id === cur), near = new Set();
+  edges.forEach(([i, j]) => { if (focus && (nodes[i] === focus || nodes[j] === focus)) { near.add(nodes[i]); near.add(nodes[j]); } });
+  gx.lineWidth = 1.5;
+  edges.forEach(([i, j]) => {
+    const hot = focus && (nodes[i] === focus || nodes[j] === focus);
+    gx.strokeStyle = hot ? pri : mut; gx.globalAlpha = hot ? 1 : .45; gx.beginPath(); gx.moveTo(nodes[i].x, nodes[i].y); gx.lineTo(nodes[j].x, nodes[j].y); gx.stroke();
+  });
+  gx.globalAlpha = 1;
+  gx.font = '13px Inter, system-ui, sans-serif'; gx.textAlign = 'center';
+  nodes.forEach(n => {
+    const isCur = n.id === cur, hot = n === ghover;
+    gx.beginPath(); gx.arc(n.x, n.y, n.r + (hot ? 2 : 0), 0, Math.PI * 2);
+    gx.fillStyle = isCur || hot ? pri : card; gx.fill(); gx.lineWidth = 2; gx.strokeStyle = pri; gx.stroke();
+    if (nodes.length <= 40 || isCur || near.has(n)) {   // with lots of notes, only label the ones near the pointer
+      gx.fillStyle = isCur || hot ? txt : mut;
+      gx.fillText(n.title.length > 24 ? n.title.slice(0, 23) + '…' : n.title, n.x, n.y + n.r + 16);
+    }
+  });
+}
+function gloop() {
+  raf = 0; if (!showGraph || !G) return;
+  const moving = G.alpha > .004 || gdrag;
+  if (moving) gstep();
+  drawGraph();
+  if (moving) raf = requestAnimationFrame(gloop);   // when it has settled, we stop drawing until something changes
+}
+function wake() { if (!raf && showGraph) raf = requestAnimationFrame(gloop); }
+new ResizeObserver(() => { if (showGraph) { fitGraph(); wake(); } }).observe($('#graph'));
+
+const gpt = e => { const r = gc.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const gnode = p => G && [...G.nodes].reverse().find(n => Math.hypot(n.x - p.x, n.y - p.y) <= n.r + 6);
+gc.onpointerdown = e => {
+  const p = gpt(e), n = gnode(p); if (!n) return;
+  gdrag = n; gmoved = false; gstart = p; gdx = n.x - p.x; gdy = n.y - p.y;
+  gc.setPointerCapture(e.pointerId); wake();
+};
+gc.onpointermove = e => {
+  const p = gpt(e);
+  if (gdrag) {
+    if (Math.hypot(p.x - gstart.x, p.y - gstart.y) > 4) gmoved = true;
+    if (gmoved) { gdrag.x = p.x + gdx; gdrag.y = p.y + gdy; G.alpha = Math.max(G.alpha, .3); }
+    wake(); return;
+  }
+  const n = gnode(p);
+  if (n !== ghover) { ghover = n; gc.style.cursor = n ? 'pointer' : 'default'; wake(); }
+};
+gc.onpointerup = () => { const n = gdrag; gdrag = null; if (n && !gmoved) openNote(n.id); else wake(); };   // a click (no dragging) opens the note
+gc.onpointercancel = () => { gdrag = null; wake(); };
+gc.onpointerleave = () => { if (!gdrag && ghover) { ghover = null; wake(); } };
+$('#gbtn').onclick = () => showGraph ? openNote(cur) : setGraph(true);
+
+/* =====================================================
+   STEP 8: when the page opens, ask the server if we are already signed in
+   ===================================================== */
+/* A share link looks like  index.html?s=SECRETCODE . It shows one note, read only, and needs no sign in.
+   If the owner ticked "Also share notes linked from this note", the [[links]] in the note can be opened too.
+   "rdStack" remembers where the reader came from, so the Back button works. */
+let rdToken = '', rdCur = null, rdStack = [];
+async function loadReader(title, back) {
+  try {
+    const r = await api('shared&t=' + encodeURIComponent(rdToken) + (title ? '&title=' + encodeURIComponent(title) : ''));   // GET api.php?action=shared&...
+    if (title && !back) rdStack.push(rdCur);
+    if (back) rdStack.pop();
+    rdCur = title || null;
+    document.title = r.title || 'Shared note';
+    $('#rdErr').hidden = true; $('#rd').hidden = false;
+    $('#rdMeta').textContent = 'Shared by ' + r.author + ' · Updated ' + new Date(r.t).toLocaleDateString();
+    // images in a shared note need the share code, so the server knows the viewer may see them
+    $('#rd').innerHTML = md(r.content).replace(/api\.php\?action=img&amp;f=/g, 'api.php?action=img&amp;s=' + rdToken + '&amp;f=');
+    const open = r.open || [];
+    $('#rd').querySelectorAll('a.wl').forEach(a => { if (open.includes(a.dataset.t.trim().toLowerCase())) a.classList.add('ok'); });   // only allowed links can be clicked
+    $('#rdBack').hidden = !rdStack.length;
+    scrollTo(0, 0);
+  } catch (e) {
+    if (title) return alert(e.status === 404 ? 'That note is not shared.' : e.message);   // stay on the current note
+    $('#rd').hidden = true; $('#rdMeta').textContent = ''; $('#rdBack').hidden = true;
+    $('#rdErr').hidden = false;
+    $('#rdErr').textContent = e.status === 404 ? 'This link does not work. The note may be deleted, or it is no longer shared.' : e.message;
+  }
+}
+function openReader(token) {
+  rdToken = token; $('#reader').hidden = false; $('#rdHome').href = location.pathname;
+  loadReader(null);
+}
+$('#rd').onclick = e => { const a = e.target.closest('a.wl.ok'); if (a) loadReader(a.dataset.t.trim()); };
+$('#rdBack').onclick = () => loadReader(rdStack[rdStack.length - 1], true);
+const sharedToken = new URLSearchParams(location.search).get('s');
+if (sharedToken) openReader(sharedToken);
+else api('me').then(r => {
+  if (r.user) start(r.user, r.data); else $('#login').hidden = false;
+}).catch(e => { $('#login').hidden = false; showErr(e.message); });
+</script>
+</body>
+</html>
