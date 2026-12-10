@@ -28,10 +28,8 @@ A simple web app for writing notes in Markdown and linking them together. It was
 |---|---|
 | `index.html` | The whole web page (screens, editor, reader) |
 | `api.php` | The server code |
-| `config.php` | Your database settings (**do not upload this to GitHub**) |
+| `config.php` | Your database settings |
 | `schema.sql` | Creates the tables |
-| `share_update.sql` | Adds sharing (run once) |
-| `share_update_2.sql` | Adds sharing of linked notes (run once) |
 
 ## Setup
 
