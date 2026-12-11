@@ -1,6 +1,6 @@
 # NoteLink
 
-A simple web app for writing notes in Markdown and linking them together. It was built for people who write documentation about a system. Instead of one long page, you write short notes, one for each topic, and link them from one main note. You can then share the whole set with one read-only link.
+A simple web app for writing notes in Markdown and linking them together. You can use it for any kind of notes. Our client uses it for articles and system documentation. Instead of one long page, you write short notes, one for each topic, and link them from one main note. You can then share the whole set with one read-only link.
 
 ## Features
 
@@ -28,8 +28,10 @@ A simple web app for writing notes in Markdown and linking them together. It was
 |---|---|
 | `index.html` | The whole web page (screens, editor, reader) |
 | `api.php` | The server code |
-| `config.php` | Your database settings |
+| `config.php` | Your database settings (**do not upload this to GitHub**) |
 | `schema.sql` | Creates the tables |
+| `share_update.sql` | Adds sharing (run once) |
+| `share_update_2.sql` | Adds sharing of linked notes (run once) |
 
 ## Setup
 
@@ -69,9 +71,9 @@ define('DB_PASS', 'your_password');
 
 Share links use the address you opened the site with. On `localhost`, other people cannot open them. Use your real domain for that.
 
-## How to use it for documentation
+## Example: a long article or document
 
-1. Write a main note for your system. It works as a table of contents.
+1. Write a main note for your article or system. It works as a table of contents.
 2. Write one short note for each topic.
 3. Link each topic from the main note with `[[Topic Name]]`.
 4. Open the main note and click **Share**. Tick **Also share notes linked from this note**.
@@ -112,3 +114,7 @@ The `docs` folder (if you add it) holds the project documents:
 config.php
 uploads/
 ```
+
+## License
+
+[Choose a license, for example MIT]
